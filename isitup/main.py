@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 
 from aiogram import Bot, Dispatcher, F
@@ -9,13 +10,22 @@ from dotenv import load_dotenv
 load_dotenv()
 ADMINS = {int(x) for x in os.environ.get("ADMINS", "").split(",") if x}
 
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+log = logging.getLogger("isitup")
+
 dp = Dispatcher()
 
 @dp.message(CommandStart(), F.from_user.id.in_(ADMINS))
 async def start(msg: Message):
+    log.info("start from %s", msg.from_user.id)
     await msg.answer("живой")
 
+@dp.message(~F.from_user.id.in_(ADMINS))
+async def deny(msg: Message):
+    log.warning("denied %s: %r", msg.from_user.id, msg.text)
+
 async def main():
+    log.info("starting")
     bot = Bot(os.environ["TG_TOKEN"])
     await dp.start_polling(bot)
 
