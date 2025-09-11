@@ -1,0 +1,8 @@
+[project]
+name = "isitup"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "aiogram>=3.28.2",
+    "psutil>=7.2.2",
+]
