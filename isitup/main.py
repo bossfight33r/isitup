@@ -9,8 +9,8 @@ from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import Message
 from dotenv import load_dotenv
 
-from isitup import db
-from isitup.metrics import fmt, snapshot
+from isitup import db, remote
+from isitup.metrics import _uptime, fmt, snapshot
 
 load_dotenv()
 ADMINS = {int(x) for x in os.environ.get("ADMINS", "").split(",") if x}
@@ -25,14 +25,32 @@ def _fmt_host(row):
     tail = f"  key={k}" if k else ""
     return f"{n}  {u}@{h}:{p}{tail}"
 
+def _fmt_remote(s):
+    la1, la5, la15 = s["load"]
+    return (
+        f"ram  {s['ram']:>4.1f}%\n"
+        f"disk {s['disk']:>4.1f}%\n"
+        f"load {la1:.2f} {la5:.2f} {la15:.2f}\n"
+        f"up   {_uptime(s['uptime'])}"
+    )
+
 @dp.message(CommandStart(), F.from_user.id.in_(ADMINS))
 async def start(msg: Message):
     log.info("start from %s", msg.from_user.id)
     await msg.answer("живой")
 
 @dp.message(Command("status"), F.from_user.id.in_(ADMINS))
-async def status(msg: Message):
-    await msg.answer(f"<pre>{fmt(snapshot())}</pre>")
+async def status(msg: Message, command: CommandObject):
+    name = (command.args or "").strip()
+    if not name:
+        await msg.answer(f"<pre>{fmt(snapshot())}</pre>")
+        return
+    row = db.get(name)
+    if not row:
+        await msg.answer("not found")
+        return
+    s = await remote.snapshot(row)
+    await msg.answer(f"<pre>{_fmt_remote(s)}</pre>")
 
 @dp.message(Command("add"), F.from_user.id.in_(ADMINS))
 async def add_host(msg: Message, command: CommandObject):
