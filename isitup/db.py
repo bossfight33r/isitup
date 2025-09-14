@@ -38,6 +38,13 @@ def all():
             "SELECT name, host, port, user, key_path FROM hosts ORDER BY name"
         ).fetchall()
 
+def get(name):
+    with conn() as c:
+        return c.execute(
+            "SELECT name, host, port, user, key_path FROM hosts WHERE name = ?",
+            (name,),
+        ).fetchone()
+
 def remove(name):
     with conn() as c:
         c.execute("DELETE FROM hosts WHERE name = ?", (name,))
