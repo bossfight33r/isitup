@@ -48,7 +48,7 @@ async def add_host(msg: Message, command: CommandObject):
 
 @dp.message(Command("list"), F.from_user.id.in_(ADMINS))
 async def list_h(msg: Message):
-    rows = db.all()
+    rows = db.list_hosts()
     if not rows:
         await msg.answer("empty")
         return

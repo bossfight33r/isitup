@@ -32,7 +32,7 @@ def add(name, host, user, port=22, key_path=None):
             (name, host, port, user, key_path),
         )
 
-def all():
+def list_hosts():
     with conn() as c:
         return c.execute(
             "SELECT name, host, port, user, key_path FROM hosts ORDER BY name"
