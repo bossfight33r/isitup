@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 
+import asyncssh
 from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
@@ -28,11 +29,15 @@ def _fmt_host(row):
 def _fmt_remote(s):
     la1, la5, la15 = s["load"]
     return (
+        f"cpu  {s['cpu']:>4.1f}%\n"
         f"ram  {s['ram']:>4.1f}%\n"
         f"disk {s['disk']:>4.1f}%\n"
         f"load {la1:.2f} {la5:.2f} {la15:.2f}\n"
         f"up   {_uptime(s['uptime'])}"
     )
+
+def _fmt_row(name, s):
+    return f"{name:<12} cpu {s['cpu']:>4.1f}% ram {s['ram']:>4.1f}% disk {s['disk']:>4.1f}%"
 
 @dp.message(CommandStart(), F.from_user.id.in_(ADMINS))
 async def start(msg: Message):
@@ -41,16 +46,56 @@ async def start(msg: Message):
 
 @dp.message(Command("status"), F.from_user.id.in_(ADMINS))
 async def status(msg: Message, command: CommandObject):
+    arg = (command.args or "").strip()
+    if not arg:
+        await msg.answer(f"<pre>{fmt(snapshot())}</pre>")
+        return
+    if arg == "all":
+        rows = db.list_hosts()
+        if not rows:
+            await msg.answer("empty")
+            return
+        results = await asyncio.gather(
+            *(remote.snapshot(r) for r in rows),
+            return_exceptions=True,
+        )
+        lines = []
+        for r, res in zip(rows, results):
+            name = r[0]
+            if isinstance(res, Exception):
+                lines.append(f"{name:<12} ERR {type(res).__name__}")
+            else:
+                lines.append(_fmt_row(name, res))
+        await msg.answer("<pre>" + "\n".join(lines) + "</pre>")
+        return
+    row = db.get(arg)
+    if not row:
+        await msg.answer("not found")
+        return
+    try:
+        s = await remote.snapshot(row)
+    except (asyncssh.Error, OSError) as e:
+        log.warning("ssh fail %s: %s", arg, e)
+        await msg.answer(f"не достучался: {type(e).__name__}")
+        return
+    await msg.answer(f"<pre>{_fmt_remote(s)}</pre>")
+
+@dp.message(Command("ping"), F.from_user.id.in_(ADMINS))
+async def ping(msg: Message, command: CommandObject):
     name = (command.args or "").strip()
     if not name:
-        await msg.answer(f"<pre>{fmt(snapshot())}</pre>")
+        await msg.answer("usage: /ping name")
         return
     row = db.get(name)
     if not row:
         await msg.answer("not found")
         return
-    s = await remote.snapshot(row)
-    await msg.answer(f"<pre>{_fmt_remote(s)}</pre>")
+    try:
+        await remote.check(row)
+        await msg.answer("ok")
+    except (asyncssh.Error, OSError) as e:
+        log.warning("ping fail %s: %s", name, e)
+        await msg.answer(f"fail: {type(e).__name__}")
 
 @dp.message(Command("add"), F.from_user.id.in_(ADMINS))
 async def add_host(msg: Message, command: CommandObject):
