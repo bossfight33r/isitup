@@ -97,6 +97,26 @@ async def ping(msg: Message, command: CommandObject):
         log.warning("ping fail %s: %s", name, e)
         await msg.answer(f"fail: {type(e).__name__}")
 
+@dp.message(Command("run"), F.from_user.id.in_(ADMINS))
+async def run(msg: Message, command: CommandObject):
+    args = (command.args or "").strip()
+    name, _, cmd = args.partition(" ")
+    if not cmd:
+        await msg.answer("usage: /run name <cmd>")
+        return
+    row = db.get(name)
+    if not row:
+        await msg.answer("not found")
+        return
+    try:
+        code, out = await remote.run_cmd(row, cmd)
+    except (asyncssh.Error, OSError) as e:
+        log.warning("run fail %s: %s", name, e)
+        await msg.answer(f"fail: {type(e).__name__}")
+        return
+    out = out.strip()[:3500]
+    await msg.answer(f"<pre>exit {code}\n{out}</pre>")
+
 @dp.message(Command("add"), F.from_user.id.in_(ADMINS))
 async def add_host(msg: Message, command: CommandObject):
     parts = (command.args or "").split()

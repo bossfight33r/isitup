@@ -37,6 +37,12 @@ async def check(row):
     async with asyncssh.connect(host, **_opts(user, port, key)):
         return True
 
+async def run_cmd(row, cmd):
+    name, host, port, user, key = row
+    async with asyncssh.connect(host, **_opts(user, port, key)) as ssh:
+        r = await ssh.run(cmd, check=False)
+    return r.exit_status, (r.stdout or "") + (r.stderr or "")
+
 def _cpu_total(line):
     parts = [int(x) for x in line.split()[1:]]
     idle = parts[3] + parts[4]
