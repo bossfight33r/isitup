@@ -106,6 +106,7 @@ async def run(msg: Message, command: CommandObject):
         await msg.answer("usage: /run name <cmd>")
         return
     if cmd not in ALLOWED_CMDS:
+        log.warning("denied cmd from %s: %r", msg.from_user.id, cmd)
         await msg.answer("not allowed")
         return
     row = db.get(name)
@@ -120,6 +121,13 @@ async def run(msg: Message, command: CommandObject):
         return
     out = out.strip()[:3500]
     await msg.answer(f"<pre>exit {code}\n{out}</pre>")
+
+@dp.message(Command("allowed"), F.from_user.id.in_(ADMINS))
+async def allowed(msg: Message):
+    if not ALLOWED_CMDS:
+        await msg.answer("empty")
+        return
+    await msg.answer("<pre>" + "\n".join(sorted(ALLOWED_CMDS)) + "</pre>")
 
 @dp.message(Command("add"), F.from_user.id.in_(ADMINS))
 async def add_host(msg: Message, command: CommandObject):
