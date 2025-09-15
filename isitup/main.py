@@ -15,7 +15,7 @@ from isitup.metrics import _uptime, fmt, snapshot
 
 load_dotenv()
 ADMINS = {int(x) for x in os.environ.get("ADMINS", "").split(",") if x}
-ALLOWED_CMDS = [c.strip() for c in os.environ.get("ALLOWED_CMDS", "").split(";") if c.strip()]
+ALLOWED_CMDS = {c.strip() for c in os.environ.get("ALLOWED_CMDS", "").split(";") if c.strip()}
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("isitup")
@@ -105,7 +105,7 @@ async def run(msg: Message, command: CommandObject):
     if not cmd:
         await msg.answer("usage: /run name <cmd>")
         return
-    if not any(cmd.startswith(a) for a in ALLOWED_CMDS):
+    if cmd not in ALLOWED_CMDS:
         await msg.answer("not allowed")
         return
     row = db.get(name)
