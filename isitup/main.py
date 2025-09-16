@@ -11,6 +11,7 @@ from aiogram.types import Message
 from dotenv import load_dotenv
 
 from isitup import db, remote
+from isitup.alerts import loop as alerts_loop
 from isitup.metrics import _uptime, fmt, snapshot
 
 load_dotenv()
@@ -182,6 +183,7 @@ async def main():
         os.environ["TG_TOKEN"],
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
+    asyncio.create_task(alerts_loop(bot, ADMINS))
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
