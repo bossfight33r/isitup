@@ -163,6 +163,22 @@ async def show_host(msg: Message, command: CommandObject):
         return
     await msg.answer(f"<pre>{_fmt_host(row)}</pre>")
 
+@dp.message(Command("edit"), F.from_user.id.in_(ADMINS))
+async def edit_host(msg: Message, command: CommandObject):
+    parts = (command.args or "").split()
+    if len(parts) < 3:
+        await msg.answer("usage: /edit name field value")
+        return
+    name, field, *rest = parts
+    if field not in ("host", "user", "port", "key_path"):
+        await msg.answer("fields: host, user, port, key_path")
+        return
+    value = " ".join(rest)
+    if field == "port":
+        value = int(value)
+    db.update(name, **{field: value})
+    await msg.answer("ok")
+
 @dp.message(Command("rm"), F.from_user.id.in_(ADMINS))
 async def rm_host(msg: Message, command: CommandObject):
     name = (command.args or "").strip()
